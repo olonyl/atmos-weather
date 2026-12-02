@@ -1,0 +1,90 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# Least privilege by default; only the deploy job gets more.
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # Never cancel a run on main: it may be in the middle of a deployment.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # The Flutter version the app is built and tested with. Bump deliberately.
+  FLUTTER_VERSION: "3.50.1"
+
+jobs:
+  validate:
+    name: Format, analyze, test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      # Third-party action: pinned to a commit (v2.23.0).
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      # Fails if pubspec.lock is missing or out of sync with pubspec.yaml.
+      - run: flutter pub get --enforce-lockfile
+      - run: dart format --output=none --set-exit-if-changed .
+      - run: flutter analyze --fatal-infos
+      - run: flutter test
+
+  build:
+    name: Release build
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - run: flutter pub get --enforce-lockfile
+
+      # Project sites are served from /<repository>/. Use "/" instead for a
+      # user site (<user>.github.io) or any host that serves from the root.
+      - name: Build web
+        env:
+          BASE_HREF: /${{ github.event.repository.name }}/
+        run: flutter build web --release --base-href "$BASE_HREF"
+
+      - name: Check the base href was applied
+        env:
+          BASE_HREF: /${{ github.event.repository.name }}/
+        run: grep -qF "<base href=\"$BASE_HREF\">" build/web/index.html
+
+      - uses: actions/upload-pages-artifact@v5
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          path: build/web
+
+  deploy:
+    name: Deploy to GitHub Pages
+    # Only from main, and only after validation and the build succeeded.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
