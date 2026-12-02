@@ -1,7 +1,13 @@
+import 'package:atmos_weather/features/auth/ui/auth_gate.dart';
+import 'package:atmos_weather/features/auth/ui/auth_view_model.dart';
+import 'package:atmos_weather/features/weather/ui/weather_page.dart';
 import 'package:material_ui/material_ui.dart';
 
 class AtmosApp extends StatelessWidget {
-  const AtmosApp({super.key});
+  const AtmosApp({required this.authViewModel, this.demoHint, super.key});
+
+  final AuthViewModel authViewModel;
+  final String? demoHint;
 
   @override
   Widget build(BuildContext context) {
@@ -12,7 +18,12 @@ class AtmosApp extends StatelessWidget {
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue),
         useMaterial3: true,
       ),
-      home: const Scaffold(body: Center(child: Text('Atmos'))),
+      home: AuthGate(
+        viewModel: authViewModel,
+        demoHint: demoHint,
+        signedInBuilder: (context, session) =>
+            WeatherPage(onSignOut: authViewModel.signOut),
+      ),
     );
   }
 }
