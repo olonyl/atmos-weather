@@ -37,7 +37,10 @@ void main() {
       // A new repository per session, so nothing it holds outlives a logout.
       createWeatherViewModel: () => WeatherViewModel(
         locationService: locationService,
-        repository: WeatherRepository(service: weatherService),
+        repository: WeatherRepository(
+          service: weatherService,
+          clock: systemClock,
+        ),
         isSessionValid: authViewModel.checkSession,
       ),
       demoHint:

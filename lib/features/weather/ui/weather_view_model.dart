@@ -27,8 +27,9 @@ class WeatherViewModel extends ChangeNotifier {
   WeatherState get state => _state;
 
   /// Locates the user the first time, then reuses the known location. Safe to
-  /// call repeatedly: calls made while a load is running are ignored.
-  Future<void> load() async {
+  /// call repeatedly: calls made while a load is running are ignored. Cached
+  /// weather is reused while fresh unless [forceRefresh] is set.
+  Future<void> load({bool forceRefresh = false}) async {
     if (_loading || !_isSessionValid()) return;
     _loading = true;
     try {
@@ -47,7 +48,10 @@ class WeatherViewModel extends ChangeNotifier {
             ? WeatherLoaded(current.weather, isRefreshing: true)
             : const WeatherLoading(LoadStage.fetching),
       );
-      final weather = await _repository.currentWeather(coordinates);
+      final weather = await _repository.currentWeather(
+        coordinates,
+        forceRefresh: forceRefresh,
+      );
       _setState(WeatherLoaded(weather));
     } on WeatherException catch (e) {
       _setState(WeatherFailed(e.problem));
@@ -56,6 +60,12 @@ class WeatherViewModel extends ChangeNotifier {
     } finally {
       _loading = false;
     }
+  }
+
+  /// Foreground policy: when the user comes back, reload. The repository's TTL
+  /// decides whether that costs a request, so there is no polling.
+  Future<void> refreshIfStale() async {
+    if (_state is WeatherLoaded) await load();
   }
 
   void _setState(WeatherState state) {

@@ -21,12 +21,23 @@ class WeatherPage extends StatefulWidget {
 
 class _WeatherPageState extends State<WeatherPage> {
   late final WeatherViewModel _viewModel = widget.createViewModel();
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(onResume: _viewModel.refreshIfStale);
+  }
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     _viewModel.dispose();
     super.dispose();
   }
+
+  // Explicit user actions always bypass the cache.
+  void _forceRefresh() => _viewModel.load(forceRefresh: true);
 
   @override
   Widget build(BuildContext context) {
@@ -42,7 +53,7 @@ class _WeatherPageState extends State<WeatherPage> {
                 IconButton(
                   tooltip: 'Refresh',
                   icon: const Icon(Icons.refresh),
-                  onPressed: state.isRefreshing ? null : _viewModel.load,
+                  onPressed: state.isRefreshing ? null : _forceRefresh,
                 ),
               IconButton(
                 tooltip: 'Sign out',
@@ -71,7 +82,7 @@ class _WeatherPageState extends State<WeatherPage> {
                     WeatherFailed(:final problem) => _Failed(
                       title: problem.title,
                       hint: problem.hint,
-                      onRetry: _viewModel.load,
+                      onRetry: _forceRefresh,
                     ),
                   },
                 ),
