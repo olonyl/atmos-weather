@@ -10,7 +10,6 @@ A Flutter web app (desktop and mobile browsers): sign in with a demo account, th
 |---|---|
 | Demo account | `demo@atmos.dev` / `Atmos-Demo-2026` (public, not a real credential; also shown on the login screen) |
 | Design decisions | [DECISIONS.md](DECISIONS.md) |
-| How AI was used | [docs/AI_WORKFLOW.md](docs/AI_WORKFLOW.md) |
 
 ## What it does
 
@@ -90,6 +89,15 @@ Unit and widget tests with hand-written fakes (no mocking library): session expi
 2. *Show weather for my location* and allow it; then deny it in the browser and confirm the message and *Try again*.
 3. Press *Refresh*; switch tabs and come back within 10 minutes (no new request in the network tab).
 4. With `SESSION_MINUTES=1`, wait: you are returned to the login with an expiry notice.
+
+## AI-assisted development
+
+Most of the code was written with an AI assistant (GitHub Copilot, see the `Co-authored-by` trailers) from requirements and decisions set by the author, in small verified slices. Where the first suggestion was changed:
+
+- **State management:** the initial plan leaned towards Provider; `ChangeNotifier` + `ListenableBuilder` was chosen because two screens did not justify a package.
+- **Plugin source read, not assumed:** `geolocator_web` reports "denied forever" for any `requestPermission()` failure and passes its timeout in microseconds, so the location service requests the position directly and applies its own 15 s timeout.
+- **Cache design flaw caught:** with "manual refresh bypasses the cache" and one cache per session, the UI would never have used it, so returning to the tab reloads through the cache.
+- **Tests fixed by understanding, not loosening:** several first drafts failed (illegal lifecycle transitions, a pending timer, a layout test that did not scroll).
 
 ## Attribution
 
