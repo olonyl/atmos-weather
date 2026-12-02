@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/fake_clock.dart';
+import '../../../support/lifecycle.dart';
 import '../../../support/weather_fakes.dart';
 
 // Only visible while signed in.
@@ -16,6 +17,7 @@ void main() {
   late FakeClock clock;
   late AuthViewModel viewModel;
   late FakeLocationService location;
+  late FakeWeatherService weatherService;
 
   setUp(() {
     clock = FakeClock();
@@ -24,6 +26,7 @@ void main() {
       clock: clock.call,
     );
     location = FakeLocationService();
+    weatherService = FakeWeatherService(clock.call);
   });
 
   tearDown(() => viewModel.dispose());
@@ -31,9 +34,13 @@ void main() {
   Future<void> pumpApp(WidgetTester tester) => tester.pumpWidget(
     AtmosApp(
       authViewModel: viewModel,
+      // Same wiring as main.dart: a new repository (and cache) per session.
       createWeatherViewModel: () => WeatherViewModel(
         locationService: location,
-        repository: WeatherRepository(service: FakeWeatherService()),
+        repository: WeatherRepository(
+          service: weatherService,
+          clock: clock.call,
+        ),
         isSessionValid: viewModel.checkSession,
       ),
     ),
@@ -63,14 +70,13 @@ void main() {
     expect(find.widgetWithText(FilledButton, 'Sign in'), findsOneWidget);
   });
 
-  testWidgets('weather from one session is gone after signing in again', (
-    tester,
-  ) async {
+  testWidgets('weather and its cache do not survive a logout', (tester) async {
     await pumpApp(tester);
     await signIn(tester);
     await tester.tap(find.text(_weatherPageMarker));
     await tester.pumpAndSettle();
     expect(find.text('21°C'), findsOneWidget);
+    expect(weatherService.requested, hasLength(1));
 
     await tester.tap(find.byTooltip('Sign out'));
     await tester.pumpAndSettle();
@@ -78,6 +84,11 @@ void main() {
 
     expect(find.text('21°C'), findsNothing);
     expect(find.text(_weatherPageMarker), findsOneWidget);
+
+    // Well within the ttl, yet the new session must not reuse the old data.
+    await tester.tap(find.text(_weatherPageMarker));
+    await tester.pumpAndSettle();
+    expect(weatherService.requested, hasLength(2));
     viewModel.signOut(); // cancels the expiry timer
   });
 
@@ -124,16 +135,7 @@ void main() {
 
     // Simulate a throttled background tab: time passes, no timer fires.
     clock.advance(const Duration(minutes: 31));
-    for (final state in [
-      AppLifecycleState.inactive,
-      AppLifecycleState.hidden,
-      AppLifecycleState.paused,
-      AppLifecycleState.hidden,
-      AppLifecycleState.inactive,
-      AppLifecycleState.resumed,
-    ]) {
-      tester.binding.handleAppLifecycleStateChanged(state);
-    }
+    backgroundAndResume(tester);
     await tester.pump();
 
     expect(find.text(_weatherPageMarker), findsNothing);

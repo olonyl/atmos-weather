@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:atmos_weather/core/clock.dart';
 import 'package:atmos_weather/features/weather/data/coordinates.dart';
 import 'package:atmos_weather/features/weather/data/location_service.dart';
 import 'package:atmos_weather/features/weather/data/weather.dart';
@@ -11,6 +12,7 @@ Weather sampleWeather({
   Coordinates location = const Coordinates(latitude: 19.43, longitude: -99.13),
   double temperatureC = 20.7,
   WeatherCondition condition = WeatherCondition.overcast,
+  DateTime? fetchedAt,
 }) => Weather(
   location: location,
   temperatureC: temperatureC,
@@ -20,7 +22,7 @@ Weather sampleWeather({
   condition: condition,
   isDay: true,
   observedAt: DateTime.utc(2026, 12, 2, 21, 15),
-  fetchedAt: DateTime.utc(2026, 12, 2, 21, 16),
+  fetchedAt: fetchedAt ?? DateTime.utc(2026, 12, 2, 21, 16),
 );
 
 class FakeLocationService implements LocationService {
@@ -45,9 +47,15 @@ class FakeLocationService implements LocationService {
 }
 
 class FakeWeatherService implements WeatherService {
+  FakeWeatherService(this._clock);
+
+  /// Stamps `fetchedAt` like the real service does.
+  final Clock _clock;
+
   Object? error;
   Completer<void>? gate;
-  Weather? response;
+  double temperatureC = 20.7;
+  WeatherCondition condition = WeatherCondition.overcast;
   final requested = <Coordinates>[];
 
   @override
@@ -56,6 +64,11 @@ class FakeWeatherService implements WeatherService {
     await gate?.future;
     final failure = error;
     if (failure != null) throw failure;
-    return response ?? sampleWeather(location: coordinates);
+    return sampleWeather(
+      location: coordinates,
+      temperatureC: temperatureC,
+      condition: condition,
+      fetchedAt: _clock().toUtc(),
+    );
   }
 }

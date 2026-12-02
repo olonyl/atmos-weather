@@ -8,27 +8,33 @@ import 'package:atmos_weather/features/weather/ui/weather_view_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../support/fake_clock.dart';
+import '../../../support/lifecycle.dart';
 import '../../../support/weather_fakes.dart';
 
 void main() {
+  late FakeClock clock;
   late FakeLocationService location;
   late FakeWeatherService service;
   late int signOuts;
 
   setUp(() {
+    clock = FakeClock();
     location = FakeLocationService();
-    service = FakeWeatherService();
+    service = FakeWeatherService(clock.call);
     signOuts = 0;
   });
+
+  WeatherViewModel createViewModel() => WeatherViewModel(
+    locationService: location,
+    repository: WeatherRepository(service: service, clock: clock.call),
+    isSessionValid: () => true,
+  );
 
   Future<void> pumpPage(WidgetTester tester) => tester.pumpWidget(
     MaterialApp(
       home: WeatherPage(
-        createViewModel: () => WeatherViewModel(
-          locationService: location,
-          repository: WeatherRepository(service: service),
-          isSessionValid: () => true,
-        ),
+        createViewModel: createViewModel,
         onSignOut: () => signOuts++,
       ),
     ),
@@ -91,20 +97,42 @@ void main() {
     expect(find.text('21°C'), findsOneWidget);
   });
 
-  testWidgets('refresh fetches again and updates the card', (tester) async {
+  testWidgets('refresh bypasses the cache and updates the card', (
+    tester,
+  ) async {
     await pumpPage(tester);
     await tapShowWeather(tester);
 
-    service.response = sampleWeather(
-      temperatureC: 30,
-      condition: WeatherCondition.rain,
-    );
+    service
+      ..temperatureC = 30
+      ..condition = WeatherCondition.rain;
     await tester.tap(find.byTooltip('Refresh'));
     await tester.pumpAndSettle();
 
     expect(find.text('30°C'), findsOneWidget);
     expect(find.text('Rain'), findsOneWidget);
     expect(location.calls, 1);
+    expect(service.requested, hasLength(2));
+  });
+
+  testWidgets('returning to the tab reloads only once the data is stale', (
+    tester,
+  ) async {
+    await pumpPage(tester);
+    await tapShowWeather(tester);
+    service.temperatureC = 18;
+
+    clock.advance(const Duration(minutes: 2));
+    backgroundAndResume(tester);
+    await tester.pumpAndSettle();
+    expect(find.text('21°C'), findsOneWidget);
+    expect(service.requested, hasLength(1));
+
+    clock.advance(const Duration(minutes: 9));
+    backgroundAndResume(tester);
+    await tester.pumpAndSettle();
+    expect(find.text('18°C'), findsOneWidget);
+    expect(service.requested, hasLength(2));
   });
 
   testWidgets('sign out is always available', (tester) async {
@@ -126,14 +154,7 @@ void main() {
           textScaler: TextScaler.linear(2),
         ),
         child: MaterialApp(
-          home: WeatherPage(
-            createViewModel: () => WeatherViewModel(
-              locationService: location,
-              repository: WeatherRepository(service: service),
-              isSessionValid: () => true,
-            ),
-            onSignOut: () {},
-          ),
+          home: WeatherPage(createViewModel: createViewModel, onSignOut: () {}),
         ),
       ),
     );

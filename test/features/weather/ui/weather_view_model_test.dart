@@ -6,22 +6,28 @@ import 'package:atmos_weather/features/weather/ui/weather_state.dart';
 import 'package:atmos_weather/features/weather/ui/weather_view_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../support/fake_clock.dart';
 import '../../../support/weather_fakes.dart';
 
 void main() {
+  late FakeClock clock;
   late FakeLocationService location;
   late FakeWeatherService service;
   late bool sessionValid;
   late WeatherViewModel viewModel;
   late List<WeatherState> states;
 
+  WeatherRepository newRepository() =>
+      WeatherRepository(service: service, clock: clock.call);
+
   setUp(() {
+    clock = FakeClock();
     location = FakeLocationService();
-    service = FakeWeatherService();
+    service = FakeWeatherService(clock.call);
     sessionValid = true;
     viewModel = WeatherViewModel(
       locationService: location,
-      repository: WeatherRepository(service: service),
+      repository: newRepository(),
       isSessionValid: () => sessionValid,
     );
     states = [];
@@ -94,9 +100,9 @@ void main() {
     await viewModel.load();
     states.clear();
     service.gate = Completer<void>();
-    service.response = sampleWeather(temperatureC: 25);
+    service.temperatureC = 25;
 
-    final refresh = viewModel.load();
+    final refresh = viewModel.load(forceRefresh: true);
     final during = viewModel.state as WeatherLoaded;
     expect(during.isRefreshing, isTrue);
     expect(during.weather.temperatureC, 20.7);
@@ -107,6 +113,49 @@ void main() {
     final after = viewModel.state as WeatherLoaded;
     expect(after.isRefreshing, isFalse);
     expect(after.weather.temperatureC, 25);
+  });
+
+  group('caching', () {
+    test('a plain load reuses fresh weather, a forced one does not', () async {
+      await viewModel.load();
+      await viewModel.load();
+      expect(service.requested, hasLength(1));
+
+      await viewModel.load(forceRefresh: true);
+      expect(service.requested, hasLength(2));
+    });
+
+    test('coming back soon does not call the provider', () async {
+      await viewModel.load();
+      clock.advance(const Duration(minutes: 3));
+
+      await viewModel.refreshIfStale();
+
+      expect(service.requested, hasLength(1));
+    });
+
+    test('coming back after the ttl reloads', () async {
+      await viewModel.load();
+      service.temperatureC = 18;
+      clock.advance(WeatherRepository.defaultTtl);
+
+      await viewModel.refreshIfStale();
+
+      expect(service.requested, hasLength(2));
+      expect((viewModel.state as WeatherLoaded).weather.temperatureC, 18);
+    });
+
+    test('coming back does nothing before there is any weather', () async {
+      await viewModel.refreshIfStale();
+      expect(viewModel.state, isA<WeatherIdle>());
+      expect(location.calls, 0);
+
+      location.error = const WeatherException(WeatherProblem.permissionDenied);
+      await viewModel.load();
+      location.calls = 0;
+      await viewModel.refreshIfStale();
+      expect(location.calls, 0);
+    });
   });
 
   test('calls made while loading are ignored', () async {
@@ -150,7 +199,7 @@ void main() {
     test('a response arriving after dispose is discarded', () async {
       final vm = WeatherViewModel(
         locationService: location,
-        repository: WeatherRepository(service: service),
+        repository: newRepository(),
         isSessionValid: () => true,
       );
       service.gate = Completer<void>();
