@@ -14,7 +14,8 @@ A Flutter web app (desktop and mobile browsers): sign in with a demo account, th
 ## What it does
 
 - **Sign in** with an in-memory demo account. The session lives only in memory and expires after 30 minutes. Reloading the page or signing out ends it.
-- **Weather screen**: after you press *Show weather for my location*, the browser asks for permission, your position is rounded to about 1 km, and current conditions come from [Open-Meteo](https://open-meteo.com). Loading, permission denied, timeout and network or provider errors each have their own message and a retry.
+- **Weather screen**: after you press *Show weather for my location*, the browser asks for permission, your position is rounded to about 1 km, and current conditions come from [Open-Meteo](https://open-meteo.com): temperature, feels like, humidity and wind. The icon follows the WMO weather code and day/night, and the sky of the main panel switches between a day and a night palette. Loading, permission denied, timeout and network or provider errors each have their own message and a retry.
+- **Look**: a dark Material 3 theme with its own design tokens, built from native widgets (the sky and mountains are drawn with a CustomPainter, there are no image assets). Desktop and mobile web share the same components and switch layout at 600 px and 840 px.
 - **Cache**: results are reused for 10 minutes per rounded location. *Refresh* always fetches again; returning to the tab reloads only if the data is older than 10 minutes.
 
 Location is read once per session, is never stored, and is only sent (rounded) to Open-Meteo.
@@ -53,15 +54,17 @@ Only `main` deploys to GitHub Pages, after those checks pass. The Flutter versio
 ```text
 lib/
   main.dart                 composition root: builds and wires everything
-  app/                      MaterialApp, theme
-  core/                     injected clock
+  app/                      MaterialApp, theme and design tokens
+  core/                     injected clock; ui/ has shared components (background,
+                            card, logo, sky scene, breakpoints)
   features/
     auth/
       data/                 AuthRepository contract, in-memory demo, Session
       ui/                   AuthViewModel, AuthGate, LoginPage
     weather/
       data/                 location + Open-Meteo services, repository (cache)
-      ui/                   WeatherViewModel (sealed states), page, card
+      ui/                   WeatherViewModel (sealed states), page, conditions card,
+                            metric tile, composed weather icon
 test/                       mirrors lib/; support/ has the fake clock and fakes
 ```
 
@@ -80,6 +83,8 @@ Unit and widget tests with hand-written fakes (no mocking library): session expi
 - Login is a **demo**; client-side session expiry is not a security boundary. See [DECISIONS.md](DECISIONS.md) for how it would be done in production.
 - A reload signs you out (by design).
 - No stale-if-error fallback, no city search or manual location, and only rounded coordinates are shown, not a place name.
+- The Material icon set has no partly-cloudy or rain glyph, so weather icons are composed from sun/moon, cloud and drop/flake/bolt layers; some similar conditions (for example clear and mainly clear) share an icon and differ only in the text.
+- The place is shown as *Current location* with the rounded coordinates: coordinates are not reverse-geocoded, which would send them to another provider.
 - Flutter web builds its accessibility tree only after the user activates the "Enable accessibility" prompt; screen reader support was checked through that tree, not with a real screen reader.
 - Open-Meteo's free tier is non-commercial, rate limited and has no uptime guarantee.
 

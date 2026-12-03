@@ -1,6 +1,7 @@
 import 'package:atmos_weather/app/app.dart';
 import 'package:atmos_weather/features/auth/data/in_memory_auth_repository.dart';
 import 'package:atmos_weather/features/auth/ui/auth_view_model.dart';
+import 'package:atmos_weather/features/auth/ui/demo_account.dart';
 import 'package:atmos_weather/features/weather/data/weather_repository.dart';
 import 'package:atmos_weather/features/weather/ui/weather_view_model.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -31,20 +32,22 @@ void main() {
 
   tearDown(() => viewModel.dispose());
 
-  Future<void> pumpApp(WidgetTester tester) => tester.pumpWidget(
-    AtmosApp(
-      authViewModel: viewModel,
-      // Same wiring as main.dart: a new repository (and cache) per session.
-      createWeatherViewModel: () => WeatherViewModel(
-        locationService: location,
-        repository: WeatherRepository(
-          service: weatherService,
-          clock: clock.call,
+  Future<void> pumpApp(WidgetTester tester, {DemoAccount? demo}) =>
+      tester.pumpWidget(
+        AtmosApp(
+          authViewModel: viewModel,
+          demoAccount: demo,
+          // Same wiring as main.dart: a new repository (and cache) per session.
+          createWeatherViewModel: () => WeatherViewModel(
+            locationService: location,
+            repository: WeatherRepository(
+              service: weatherService,
+              clock: clock.call,
+            ),
+            isSessionValid: viewModel.checkSession,
+          ),
         ),
-        isSessionValid: viewModel.checkSession,
-      ),
-    ),
-  );
+      );
 
   Future<void> signIn(
     WidgetTester tester, {
@@ -57,6 +60,61 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  group('demo credentials', () {
+    const demo = DemoAccount(
+      email: InMemoryAuthRepository.demoEmail,
+      password: InMemoryAuthRepository.demoPassword,
+    );
+
+    String textOf(WidgetTester tester, int field) => tester
+        .widget<TextField>(find.byType(TextField).at(field))
+        .controller!
+        .text;
+
+    testWidgets('the button fills both fields and they stay filled', (
+      tester,
+    ) async {
+      await pumpApp(tester, demo: demo);
+
+      await tester.tap(find.text('Use demo credentials'));
+      await tester.pump();
+
+      expect(textOf(tester, 0), demo.email);
+      expect(textOf(tester, 1), demo.password);
+    });
+
+    testWidgets('filling clears earlier "required" errors and can sign in', (
+      tester,
+    ) async {
+      await pumpApp(tester, demo: demo);
+      await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+      await tester.pump();
+      expect(find.text('Enter your email.'), findsOneWidget);
+
+      await tester.tap(find.text('Use demo credentials'));
+      await tester.pump();
+      expect(find.text('Enter your email.'), findsNothing);
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+      await tester.pumpAndSettle();
+      expect(find.text(_weatherPageMarker), findsOneWidget);
+      viewModel.signOut(); // cancels the expiry timer
+    });
+
+    testWidgets('shows the public account, and nothing without one', (
+      tester,
+    ) async {
+      await pumpApp(tester, demo: demo);
+      expect(find.text('Public demo account'), findsOneWidget);
+      expect(find.textContaining(demo.password), findsOneWidget);
+
+      await pumpApp(tester);
+      await tester.pump();
+      expect(find.text('Public demo account'), findsNothing);
+      expect(find.text('Use demo credentials'), findsNothing);
+    });
+  });
+
   testWidgets('login, see the weather page, then sign out', (tester) async {
     await pumpApp(tester);
     expect(find.text('Sign in to see the weather at your location.'), findsOne);
@@ -64,7 +122,7 @@ void main() {
     await signIn(tester);
     expect(find.text(_weatherPageMarker), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Sign out'));
+    await tester.tap(find.text('Sign out'));
     await tester.pumpAndSettle();
     expect(find.text(_weatherPageMarker), findsNothing);
     expect(find.widgetWithText(FilledButton, 'Sign in'), findsOneWidget);
@@ -78,7 +136,7 @@ void main() {
     expect(find.text('21°C'), findsOneWidget);
     expect(weatherService.requested, hasLength(1));
 
-    await tester.tap(find.byTooltip('Sign out'));
+    await tester.tap(find.text('Sign out'));
     await tester.pumpAndSettle();
     await signIn(tester);
 

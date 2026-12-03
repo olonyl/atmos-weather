@@ -12,6 +12,7 @@ Weather sampleWeather({
   Coordinates location = const Coordinates(latitude: 19.43, longitude: -99.13),
   double temperatureC = 20.7,
   WeatherCondition condition = WeatherCondition.overcast,
+  bool isDay = true,
   DateTime? fetchedAt,
 }) => Weather(
   location: location,
@@ -20,7 +21,7 @@ Weather sampleWeather({
   humidityPercent: 48,
   windSpeedKmh: 3.6,
   condition: condition,
-  isDay: true,
+  isDay: isDay,
   observedAt: DateTime.utc(2026, 12, 2, 21, 15),
   fetchedAt: fetchedAt ?? DateTime.utc(2026, 12, 2, 21, 16),
 );
@@ -56,6 +57,7 @@ class FakeWeatherService implements WeatherService {
   Completer<void>? gate;
   double temperatureC = 20.7;
   WeatherCondition condition = WeatherCondition.overcast;
+  bool isDay = true;
   final requested = <Coordinates>[];
 
   @override
@@ -68,6 +70,7 @@ class FakeWeatherService implements WeatherService {
       location: coordinates,
       temperatureC: temperatureC,
       condition: condition,
+      isDay: isDay,
       fetchedAt: _clock().toUtc(),
     );
   }
