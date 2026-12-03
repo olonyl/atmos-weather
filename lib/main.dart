@@ -2,6 +2,7 @@ import 'package:atmos_weather/app/app.dart';
 import 'package:atmos_weather/core/clock.dart';
 import 'package:atmos_weather/features/auth/data/in_memory_auth_repository.dart';
 import 'package:atmos_weather/features/auth/ui/auth_view_model.dart';
+import 'package:atmos_weather/features/auth/ui/demo_account.dart';
 import 'package:atmos_weather/features/weather/data/geolocator_location_service.dart';
 import 'package:atmos_weather/features/weather/data/open_meteo_weather_service.dart';
 import 'package:atmos_weather/features/weather/data/weather_repository.dart';
@@ -43,10 +44,10 @@ void main() {
         ),
         isSessionValid: authViewModel.checkSession,
       ),
-      demoHint:
-          'Demo account (public, not a real credential)\n'
-          'Email: ${InMemoryAuthRepository.demoEmail}\n'
-          'Password: ${InMemoryAuthRepository.demoPassword}',
+      demoAccount: const DemoAccount(
+        email: InMemoryAuthRepository.demoEmail,
+        password: InMemoryAuthRepository.demoPassword,
+      ),
     ),
   );
 }

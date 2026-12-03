@@ -1,6 +1,7 @@
 import 'package:atmos_weather/features/auth/data/session.dart';
 import 'package:atmos_weather/features/auth/ui/auth_state.dart';
 import 'package:atmos_weather/features/auth/ui/auth_view_model.dart';
+import 'package:atmos_weather/features/auth/ui/demo_account.dart';
 import 'package:atmos_weather/features/auth/ui/login_page.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -10,13 +11,13 @@ class AuthGate extends StatefulWidget {
   const AuthGate({
     required this.viewModel,
     required this.signedInBuilder,
-    this.demoHint,
+    this.demoAccount,
     super.key,
   });
 
   final AuthViewModel viewModel;
   final Widget Function(BuildContext context, Session session) signedInBuilder;
-  final String? demoHint;
+  final DemoAccount? demoAccount;
 
   @override
   State<AuthGate> createState() => _AuthGateState();
@@ -53,7 +54,7 @@ class _AuthGateState extends State<AuthGate> {
         ),
         SignedOut() || SigningIn() => LoginPage(
           viewModel: widget.viewModel,
-          demoHint: widget.demoHint,
+          demoAccount: widget.demoAccount,
         ),
       },
     );

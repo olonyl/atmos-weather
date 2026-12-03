@@ -1,6 +1,5 @@
 import 'package:atmos_weather/features/weather/data/weather.dart';
 import 'package:atmos_weather/features/weather/data/weather_problem.dart';
-import 'package:material_ui/material_ui.dart';
 
 extension WeatherConditionPresentation on WeatherCondition {
   String get label => switch (this) {
@@ -20,25 +19,6 @@ extension WeatherConditionPresentation on WeatherCondition {
     WeatherCondition.thunderstorm => 'Thunderstorm',
     WeatherCondition.thunderstormWithHail => 'Thunderstorm with hail',
     WeatherCondition.unknown => 'Unknown conditions',
-  };
-
-  IconData icon({required bool isDay}) => switch (this) {
-    WeatherCondition.clear || WeatherCondition.mainlyClear =>
-      isDay ? Icons.wb_sunny : Icons.nightlight_round,
-    WeatherCondition.partlyCloudy => Icons.wb_cloudy,
-    WeatherCondition.overcast => Icons.cloud,
-    WeatherCondition.fog => Icons.foggy,
-    WeatherCondition.drizzle ||
-    WeatherCondition.freezingDrizzle ||
-    WeatherCondition.rain ||
-    WeatherCondition.freezingRain ||
-    WeatherCondition.rainShowers => Icons.grain,
-    WeatherCondition.snow ||
-    WeatherCondition.snowGrains ||
-    WeatherCondition.snowShowers => Icons.ac_unit,
-    WeatherCondition.thunderstorm ||
-    WeatherCondition.thunderstormWithHail => Icons.thunderstorm,
-    WeatherCondition.unknown => Icons.help_outline,
   };
 }
 
